@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EazePOS Admin Portal</title>
+    <script>
+      // Catch and suppress the known AI Studio fetch polyfill strict mode error
+      try {
+        const originalFetch = window.fetch;
+        let currentFetch = originalFetch;
+        Object.defineProperty(window, 'fetch', {
+          configurable: true,
+          enumerable: true,
+          get() {
+            return currentFetch;
+          },
+          set(v) {
+            currentFetch = v;
+          }
+        });
+      } catch (err) {
+        console.warn('Could not patch window.fetch:', err);
+      }
+
+      window.addEventListener('error', (e) => {
+        const msg = (e.message || '') + (e.error?.message || '');
+        if (msg.includes('Cannot set property fetch') || msg.includes('has only a getter')) {
+          if (e.preventDefault) e.preventDefault();
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

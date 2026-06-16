@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
+    }
+
+    // Auth tokens can contain custom claims. Also support lookup in admins/ doc
+    function isAdmin() {
+      return isSignedIn() && (request.auth.token.admin == true || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- TENANT DATA COLLECTIONS ---
+
+    // users/{uid} collection (accessible by tenant owners or corporate superadmins)
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if (isOwner(uid) && request.resource.data.keys().hasAll(['email'])) || isAdmin();
+      allow delete: if isAdmin();
+
+      // Nested subcollections inside users/{uid}/
+      match /products/{productId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+
+      match /orders/{orderId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+
+        // Subcollection order items (forward looking schema gap closing)
+        match /items/{itemId} {
+          allow read, write: if isOwner(uid) || isAdmin();
+        }
+      }
+
+      match /expenses/{expenseId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+
+      match /customers/{customerId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+
+      match /staff/{staffId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+
+      match /addons/{addonId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+
+      match /variations/{variationId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+
+      match /inventory_ledger/{ledgerId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // Phone numbers to email lookup index map - readable pre-auth
+    match /user_phones/{phone} {
+      allow read: if true; // Readable pre-auth
+      allow write: if isSignedIn() || isAdmin();
+    }
+
+    // --- SaaS AND PORTAL PRIVATE ADMIN DATA COLLECTIONS (Admins ONLY) ---
+
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if false; // Not client-writable
+    }
+
+    // tenant_admin is used to save metadata, lastBackupAt, lastSeenAppVersion, etc.
+    match /tenant_admin/{uid} {
+      allow read: if isAdmin() || isOwner(uid);
+      allow write: if isAdmin();
+    }
+
+    match /plans/{planId} {
+      allow read: if isSignedIn(); // Registered merchants can read pricing tiers
+      allow write: if isAdmin();
+    }
+
+    match /subscriptions/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /alerts/{alertId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /analytics_daily/{date} {
+      allow read: if isAdmin();
+      allow write: if false; // Written via Cloud Functions
+
+      match /tenants/{uid} {
+        allow read: if isAdmin() || isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    match /analytics_fleet/{docId} {
+      allow read: if isAdmin();
+      allow write: if false; // Written via Cloud Functions
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false; // Immutable and not client-writable
+    }
+  }
+}

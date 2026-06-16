@@ -1,0 +1,8 @@
+{
+  "name": "Android Billing Admin",
+  "description": "Internal staff console for managing EazePOS tenants, subscriptions, and data sync",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
